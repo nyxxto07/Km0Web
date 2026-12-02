@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KilometreSıfır (Km0) · Animasyon Şöleni</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+:root{
+  --fg:#123D32;
+  --em:#167D5A;
+  --em-light:#22a87a;
+  --mint:#DDF3E7;
+  --bg:#F4F7F3;
+  --card:rgba(255,255,255,0.92);
+  --tx:#1e2622;
+  --mu:#58635d;
+  --am:#D89B35;
+  --rd:#C74A4A;
+  --bd:#d5dfd7;
+  --glow:rgba(22,125,90,0.3);
+  --shadow:0 10px 30px rgba(18,61,50,0.08);
+  --shadow-lg:0 20px 45px rgba(18,61,50,0.18);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px)
+}
+
+[data-theme=dark]{
+  --bg:#090f0d;
+  --card:rgba(18,28,24,0.86);
+  --tx:#ecf3ee;
+  --mu:#95a89c;
+  --bd:#22352c;
+  --mint:#153226;
+  --fg:#52c99a;
+  --glow:rgba(82,201,154,0.35);
+  --shadow:0 10px 30px rgba(0,0,0,0.4);
+  --shadow-lg:0 22px 50px rgba(0,0,0,0.6);
+}
+
+*{box-sizing:border-box}
+html{
+  color-scheme:light dark;
+  scroll-padding-top:env(safe-area-inset-top,0px);
+  scroll-behavior:smooth;
+  transition: background-color 0.5s ease, color 0.4s ease;
+}
+body{
+  margin:0;
+  font-family:Manrope,system-ui,sans-serif;
+  background:var(--bg);
+  background-image:
+    radial-gradient(at 10% 10%, rgba(22,125,90,0.12) 0px, transparent 45%),
+    radial-gradient(at 90% 90%, rgba(216,155,53,0.1) 0px, transparent 45%),
+    radial-gradient(at 50% 50%, rgba(82,201,154,0.06) 0px, transparent 60%);
+  background-attachment:fixed;
+  color:var(--tx);
+  line-height:1.55;
+  font-size:15px;
+  overflow-x:hidden;
+  transition: background 0.6s ease, color 0.4s ease;
+}
+
+/* Arka Plan Parçacık / Canlı Efekt Canvas */
+#bg-canvas {
+  position: fixed;
+  top: 0; left: 0; width: 100vw; height: 100vh;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.6;
+}
+
+/* Ultra Akıcı Özel İmleç */
+body, a, button, input, select { cursor: auto; }
+
+.custom-cursor {
+  position: fixed;
+  top: 0; left: 0;
+  width: 26px; height: 26px;
+  border: 2px solid var(--em);
+  background: rgba(22, 125, 90, 0.18);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: width 0.3s cubic-bezier(.22,1,.36,1), height 0.3s cubic-bezier(.22,1,.36,1), background-color 0.3s ease, border-color 0.3s ease, transform 0.06s ease;
+  z-index: 99999;
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.custom-cursor-dot {
+  position: fixed;
+  top: 0; left: 0;
+  width: 7px; height: 7px;
+  background: var(--fg);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 100000;
+  transition: transform 0.04s ease-out;
+}
+
+.click-ripple {
+  position: fixed;
+  top: 0; left: 0;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: rgba(22, 125, 90, 0.6);
+  border: 2px solid var(--em);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(1);
+  animation: rippleAnim 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 99998;
+}
+
+@keyframes rippleAnim {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(7); opacity: 0; }
+}
+
+.custom-cursor.hovering {
+  width: 52px; height: 52px;
+  background: rgba(216, 155, 53, 0.28);
+  border-color: var(--am);
+  box-shadow: 0 0 28px rgba(216, 155, 53, 0.5);
+  animation: cursorPulse 1.5s infinite alternate;
+}
+
+@keyframes cursorPulse {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  100% { transform: translate(-50%, -50%) scale(1.08); }
+}
+
+/* Şaşırtıcı Sayfa ve Öğe Animasyonları */
+@keyframes magicalFadeUp {
+  0% { opacity: 0; transform: translateY(30px) scale(0.97); filter: blur(6px); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.005); filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes popInElastic {
+  0% { opacity: 0; transform: scale(0.8) translateY(20px) rotate(-2deg); }
+  60% { opacity: 1; transform: scale(1.04) translateY(-5px) rotate(1deg); }
+  80% { transform: scale(0.98) translateY(2px) rotate(0deg); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+}
+@keyframes slideInBounce {
+  from { opacity: 0; transform: translateX(-30px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes auroraGradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes floatingOrb {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(25px, -20px) scale(1.12) rotate(180deg); }
+}
+@keyframes shimmerGlow {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  100% { transform: translateX(280%) skewX(-20deg); }
+}
+@keyframes neonPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(22,125,90,0.2), inset 0 0 5px rgba(22,125,90,0.1); }
+  50% { box-shadow: 0 0 25px rgba(22,125,90,0.5), inset 0 0 12px rgba(22,125,90,0.3); }
+}
+@keyframes badgeGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22,125,90,0); }
+  50% { box-shadow: 0 0 16px 3px var(--glow); }
+}
+@keyframes dashFlowAnim {
+  to { stroke-dashoffset: -32; }
+}
+
+.app{display:flex;min-height:100vh;position:relative;z-index:2}
+
+nav{
+  width:250px;
+  background:linear-gradient(180deg, #0d3027 0%, #124033 50%, #165443 100%);
+  color:#fff;
+  padding:20px 14px;
+  flex-shrink:0;
+  box-shadow:6px 0 32px rgba(8,30,24,0.25);
+  z-index:1050;
+  transition: background 0.4s ease, transform 0.4s cubic-bezier(.22,1,.36,1);
+}
+nav h1{
+  font-size:20px;
+  margin:4px 10px 24px;
+  letter-spacing:-0.02em;
+  animation: slideInBounce .6s cubic-bezier(.22,1,.36,1) both;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+nav h1 small{display:block;font-weight:400;opacity:.78;font-size:12px;margin-top:3px}
+
+/* Menü Butonları Süper Animasyonları */
+nav button{
+  position:relative;
+  display:block;
+  width:100%;
+  text-align:left;
+  background:none;
+  border:0;
+  color:#d4e8dd;
+  padding:12px 16px;
+  margin-bottom:6px;
+  border-radius:12px;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+  overflow:hidden;
+  transition:all .35s cubic-bezier(.22,1,.36,1);
+  animation: slideInBounce .5s cubic-bezier(.22,1,.36,1) both;
+}
+nav button:nth-child(2){animation-delay:.03s}
+nav button:nth-child(3){animation-delay:.06s}
+nav button:nth-child(4){animation-delay:.09s}
+nav button:nth-child(5){animation-delay:.12s}
+nav button:nth-child(6){animation-delay:.15s}
+nav button:nth-child(7){animation-delay:.18s}
+nav button:nth-child(8){animation-delay:.21s}
+nav button:nth-child(9){animation-delay:.24s}
+
+nav button::before{
+  content:'';
+  position:absolute;
+  left:0;top:10%;bottom:10%;
+  width:5px;
+  border-radius:0 6px 6px 0;
+  background:#D89B35;
+  transform:scaleY(0);
+  transition:transform .3s cubic-bezier(.22,1,.36,1);
+  box-shadow: 0 0 10px #D89B35;
+}
+nav button:hover{
+  background:rgba(255,255,255,0.16);
+  color:#fff;
+  transform:translateX(10px) scale(1.04);
+  box-shadow:0 8px 22px rgba(0,0,0,0.3);
+}
+nav button:hover::before{transform:scaleY(0.95)}
+nav button.on{
+  background:linear-gradient(90deg, #167D5A 0%, #1fa878 100%);
+  color:#fff;
+  font-weight:700;
+  box-shadow:0 10px 26px rgba(22,125,90,0.4);
+  transform:translateX(8px) scale(1.02);
+}
+nav button.on::before{transform:scaleY(1);background:#fff}
+
+main{flex:1;min-width:0}
+
+header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:16px 28px;
+  border-bottom:1.5px solid var(--bd);
+  position:sticky;
+  top:0;
+  background:var(--bg);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  z-index:1000;
+  transition:background .4s ease, border-color .4s ease, box-shadow .4s ease;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+}
+header h2{
+  margin:0;
+  font-size:20px;
+  font-weight:800;
+  flex:1;
+  letter-spacing:-0.01em;
+  animation: slideInBounce .4s ease both;
+}
+#menu{display:none}
+
+/* Tema Değiştirme Butonu */
+.theme-toggle-btn {
+  background: var(--card);
+  border: 2px solid var(--bd);
+  color: var(--tx);
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.4s cubic-bezier(.22,1,.36,1), background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+.theme-toggle-btn:hover {
+  transform: rotate(180deg) scale(1.18);
+  border-color: var(--am);
+  background: var(--mint);
+  box-shadow: 0 0 25px rgba(216, 155, 53, 0.6);
+}
+.theme-toggle-btn:active {
+  transform: rotate(270deg) scale(0.92);
+}
+
+/* Buton Efektleri Şöleni */
+.btn{
+  position:relative;
+  overflow:hidden;
+  background:linear-gradient(135deg, var(--em) 0%, #1f9e72 100%);
+  color:#fff;
+  border:0;
+  border-radius:12px;
+  padding:11px 20px;
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+  box-shadow:0 6px 18px rgba(22,125,90,0.3);
+  transition:transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s cubic-bezier(.22,1,.36,1), filter .25s ease;
+}
+.btn::after{
+  content:'';
+  position:absolute;
+  top:0;left:0;width:55%;height:100%;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+  transform:translateX(-160%) skewX(-20deg);
+}
+.btn:hover{
+  transform:translateY(-5px) scale(1.05);
+  box-shadow:0 14px 32px rgba(22,125,90,0.55);
+  filter:brightness(1.12);
+}
+.btn:hover::after{
+  animation: shimmerGlow .65s ease;
+}
+.btn:active{transform:translateY(-2px) scale(0.97);box-shadow:0 5px 14px rgba(22,125,90,0.35)}
+
+.btn.ghost{
+  background:var(--card);
+  color:var(--tx);
+  border:2px solid var(--bd);
+  box-shadow:none;
+}
+.btn.ghost:hover{
+  background:var(--mint);
+  border-color:var(--em);
+  color:var(--fg);
+  box-shadow:0 10px 25px var(--glow);
+  transform:translateY(-4px) scale(1.04);
+}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--am);outline-offset:3px}
+
+section{padding:28px;max-width:1200px}
+
+.anim-view { animation: magicalFadeUp .55s cubic-bezier(.22,1,.36,1) both; }
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px}
+
+/* 3D Derinlik ve Eğilme Efektli Kartlar */
+.card{
+  position:relative;
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  border:2px solid var(--bd);
+  border-radius:16px;
+  padding:20px;
+  overflow-x:auto;
+  box-shadow:var(--shadow);
+  transition:transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s cubic-bezier(.22,1,.36,1), border-color .4s ease, background-color .4s ease;
+  animation: magicalFadeUp .55s cubic-bezier(.22,1,.36,1) both;
+}
+.card:hover{
+  border-color:var(--em);
+  box-shadow:var(--shadow-lg), 0 0 25px var(--glow);
+  transform:translateY(-8px) scale(1.015);
+}
+.grid .card{
+  animation: popInElastic .6s cubic-bezier(.22,1,.36,1) both;
+}
+.grid .card:hover{
+  transform:translateY(-10px) scale(1.03);
+  border-color:var(--em-light);
+  box-shadow:0 22px 48px rgba(18,61,50,0.22);
+}
+.grid .card:nth-child(1){animation-delay:.04s}
+.grid .card:nth-child(2){animation-delay:.08s}
+.grid .card:nth-child(3){animation-delay:.12s}
+.grid .card:nth-child(4){animation-delay:.16s}
+.grid .card:nth-child(5){animation-delay:.20s}
+.grid .card:nth-child(6){animation-delay:.24s}
+.grid .card:nth-child(7){animation-delay:.28s}
+
+#items .card{animation: magicalFadeUp .45s cubic-bezier(.22,1,.36,1) both}
+#items .card:nth-child(1){animation-delay:.03s}
+#items .card:nth-child(2){animation-delay:.06s}
+#items .card:nth-child(3){animation-delay:.09s}
+#items .card:nth-child(4){animation-delay:.12s}
+#items .card:nth-child(5){animation-delay:.15s}
+#items .card:hover{transform:translateX(10px) translateY(-4px)}
+
+.m b{
+  display:block;
+  font-size:32px;
+  color:var(--fg);
+  font-weight:800;
+  letter-spacing:-0.02em;
+  transition:transform .35s ease, color .35s ease, text-shadow .35s ease;
+}
+.grid .card:hover .m b, .card.m:hover b{
+  transform:scale(1.1);
+  transform-origin:left center;
+  color:var(--em-light);
+  text-shadow: 0 0 15px var(--glow);
+}
+.m span{color:var(--mu);font-size:13px;font-weight:600}
+h3{margin:24px 0 12px;font-size:18px;font-weight:800;letter-spacing:-0.01em;display:flex;align-items:center;gap:10px}
+
+.hero{
+  background:linear-gradient(-45deg, #092e24, #124c3c, #1a634e, #0e3b2f);
+  background-size:350% 350%;
+  animation: auroraGradient 9s ease infinite, popInElastic .65s cubic-bezier(.22,1,.36,1) both;
+  color:#fff;
+  border-radius:20px;
+  padding:40px;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 20px 45px rgba(18,61,50,0.32);
+  transition:transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s ease;
+}
+.hero:hover{
+  transform:translateY(-5px);
+  box-shadow:0 28px 60px rgba(18,61,50,0.45);
+}
+.hero::before, .hero::after{
+  content:'';
+  position:absolute;
+  border-radius:50%;
+  pointer-events:none;
+}
+.hero::before{
+  width:280px;height:280px;
+  right:-60px;top:-80px;
+  background:radial-gradient(circle, rgba(216,155,53,0.35) 0%, transparent 70%);
+  animation: floatingOrb 6s ease-in-out infinite;
+}
+.hero::after{
+  width:220px;height:220px;
+  right:180px;bottom:-90px;
+  background:radial-gradient(circle, rgba(82,201,154,0.25) 0%, transparent 70%);
+  animation: floatingOrb 8s ease-in-out infinite reverse;
+}
+.hero h1{font-size:48px;margin:0;letter-spacing:-0.03em;position:relative;z-index:1;text-shadow: 0 4px 15px rgba(0,0,0,0.4)}
+.hero p{max-width:62ch;opacity:.96;position:relative;z-index:1}
+.hero .btn{position:relative;z-index:1;margin-top:10px;box-shadow:0 8px 22px rgba(0,0,0,0.3)}
+
+.bar{
+  display:flex;
+  height:32px;
+  border-radius:10px;
+  overflow:hidden;
+  background:var(--bd);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,0.15);
+  padding:2px;
+}
+.bar i{
+  position:relative;
+  display:block;
+  border-radius:6px;
+  transition:width .75s cubic-bezier(.22,1,.36,1), filter .25s ease, transform .3s ease;
+  overflow:hidden;
+}
+.bar i:hover{filter:brightness(1.25);transform:scaleY(1.15);z-index:2}
+.bar i::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  animation: shimmerGlow 2.8s infinite;
+}
+.scn-bar{
+  position:relative;
+  height:24px;
+  border-radius:8px;
+  overflow:hidden;
+  transition:width .8s cubic-bezier(.22,1,.36,1), filter .25s ease, transform .25s ease;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+}
+.scn-bar:hover{filter:brightness(1.2);transform:scaleY(1.08)}
+.scn-bar::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  animation: shimmerGlow 2.5s infinite;
+}
+
+.lg span{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;font-size:13px;transition:transform .3s ease, color .3s ease}
+.lg span:hover{transform:translateY(-3px) scale(1.05);color:var(--em-light)}
+.lg em{width:14px;height:14px;border-radius:4px;display:inline-block;transition:transform .3s ease}
+.lg span:hover em{transform:scale(1.45) rotate(10deg)}
+
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:rgba(22,125,90,0.1);font-weight:700;color:var(--fg)}
+th,td{padding:11px 14px;border-bottom:1.5px solid var(--bd);text-align:left;white-space:nowrap}
+tbody tr{transition:background .3s ease, transform .3s ease}
+tbody tr:hover{background:rgba(22,125,90,0.15);transform:scale(1.006)}
+
+/* Girdi ve Seçim Öğeleri Animasyonları */
+input,select{
+  font:inherit;
+  padding:9px 14px;
+  border:2px solid var(--bd);
+  border-radius:10px;
+  background:var(--card);
+  color:var(--tx);
+  max-width:100%;
+  transition:border-color .35s ease, box-shadow .35s ease, transform .25s ease, background-color .35s ease;
+}
+input:hover,select:hover{
+  border-color:var(--em);
+  background-color:rgba(22,125,90,0.04);
+  transform:translateY(-2px);
+  box-shadow: 0 4px 12px var(--glow);
+}
+input:focus,select:focus{
+  border-color:var(--em);
+  box-shadow:0 0 0 5px var(--glow);
+  transform:translateY(-2px);
+}
+input[type=number]{width:100px}
+input[type=range]{
+  accent-color:var(--em);
+  cursor:pointer;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none!important;
+}
+input[type=checkbox]{
+  accent-color:var(--em);
+  width:18px;height:18px;
+  cursor:pointer;
+  vertical-align:middle;
+  transition:transform .25s ease;
+}
+input[type=checkbox]:hover{transform:scale(1.3) rotate(90deg)}
+
+.item{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;align-items:end}
+.item label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px;font-weight:600;transition:color .3s ease}
+.item:hover label{color:var(--em-light)}
+
+.tag{
+  display:inline-block;
+  padding:5px 14px;
+  border-radius:99px;
+  font-size:12px;
+  font-weight:700;
+  border:1.5px solid;
+  transition:all .35s ease;
+  animation: badgeGlow 3s infinite;
+}
+.tag:hover{transform:scale(1.15) translateY(-2px);filter:brightness(1.2)}
+.lo{color:var(--em);background:rgba(22,125,90,0.12)}
+.mo{color:#d89b35;background:rgba(216,155,53,0.15)}
+.hi{color:var(--rd);background:rgba(199,74,74,0.15)}
+
+.note{
+  border-left:5px solid var(--am);
+  padding:14px 18px;
+  background:var(--card);
+  border-radius:0 14px 14px 0;
+  margin:16px 0;
+  font-size:14px;
+  box-shadow:var(--shadow);
+  animation: magicalFadeUp .55s cubic-bezier(.22,1,.36,1) both;
+  transition:transform .35s ease, box-shadow .35s ease, border-left-width .3s ease;
+}
+.note:hover{
+  transform:translateX(10px);
+  box-shadow:var(--shadow-lg);
+  border-left-width:10px;
+}
+
+/* LCA Aşamaları (Stage) Butonları */
+.stage{
+  cursor:pointer;
+  border:2px solid var(--bd);
+  border-radius:14px;
+  padding:16px;
+  background:var(--card);
+  font:inherit;
+  color:var(--tx);
+  text-align:left;
+  transition:all .4s cubic-bezier(.22,1,.36,1);
+}
+.stage:hover{
+  transform:translateY(-8px) scale(1.03);
+  border-color:var(--em);
+  box-shadow:0 16px 32px var(--glow);
+}
+.stage.on{
+  border-color:var(--em);
+  background:var(--mint);
+  transform:translateY(-5px);
+  box-shadow:0 14px 28px var(--glow);
+}
+
+#real-map{
+  height:460px;
+  width:100%;
+  border-radius:16px;
+  margin-top:14px;
+  border:2px solid var(--bd);
+  z-index:1;
+  box-shadow:inset 0 3px 10px rgba(0,0,0,0.1);
+  transition:box-shadow .4s ease, border-color .4s ease;
+}
+#real-map:hover{border-color:var(--em);box-shadow:0 16px 36px var(--glow)}
+.leaflet-container{font-family:Manrope,system-ui,sans-serif}
+.animated-route{animation:dashFlowAnim .7s linear infinite}
+
+/* Harita Pini ve Etiket Efektleri */
+.pin-wrap{position:relative;display:flex;align-items:center;justify-content:center;transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.pin-wrap:hover{transform:scale(1.55) translateY(-6px)}
+.pin-pulse{position:absolute;width:30px;height:30px;border-radius:50%;background:rgba(22,125,90,.65);animation:pulseRing 1.6s infinite}
+.pin-dest-pulse{position:absolute;width:32px;height:32px;border-radius:6px;background:rgba(18,61,50,.6);animation:pulseRing 1.6s infinite}
+.city-label{
+  background:var(--card);
+  color:var(--tx);
+  border:1.5px solid var(--bd);
+  border-radius:8px;
+  padding:4px 10px;
+  font-size:11px;
+  font-weight:800;
+  box-shadow:0 4px 12px rgba(0,0,0,.2);
+  white-space:nowrap;
+  transition:transform .3s ease, background-color .3s ease, color .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+.city-label:hover{
+  transform:scale(1.2);
+  background:var(--em);
+  color:#fff;
+  border-color:var(--em);
+  box-shadow: 0 6px 18px var(--glow);
+}
+
+@media(max-width:800px){
+  nav{position:fixed;inset:0 auto 0 0;z-index:1100;transform:translateX(-100%);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+  nav.open{transform:none}
+  #menu{display:inline-block}
+  .hero h1{font-size:34px}
+  section{padding:18px}
+  #real-map{height:360px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<!-- Arka Plan Parçacık Animasyon Canvas -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Özel Akıcı İmleç -->
+<div class="custom-cursor" id="cursor"></div>
+<div class="custom-cursor-dot" id="cursorDot"></div>
+
+<div class="app"><nav id="nav" aria-label="Ana menü"></nav>
+<main><header>
+<button class="btn ghost" id="menu" aria-label="Menüyü aç">☰</button>
+<h2 id="ttl"></h2>
+<button class="theme-toggle-btn" id="themeToggle" aria-label="Temayı değiştir" title="Aydınlık / Karanlık Mod">🌙</button>
+<button class="btn ghost" onclick="go('meth')">Metodoloji</button>
+<button class="btn" onclick="resetAll()">Sıfırla</button>
+</header>
+<section id="v"></section></main></div>
+
+<script>
+// Arka Plan Canlı Parçacık Efekti (Animasyon Şöleni)
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+for (let i = 0; i < 35; i++) {
+  particles.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    radius: Math.random() * 2.5 + 1,
+    color: Math.random() > 0.5 ? 'rgba(22, 125, 90, 0.35)' : 'rgba(216, 155, 53, 0.3)',
+    vx: (Math.random() - 0.5) * 0.4,
+    vy: (Math.random() - 0.5) * 0.4
+  });
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = canvas.width;
+    if (p.x > canvas.width) p.x = 0;
+    if (p.y < 0) p.y = canvas.height;
+    if (p.y > canvas.height) p.y = 0;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  });
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// Özel İmleç Takip ve Tıklama Efektleri
+const cursor = document.getElementById('cursor');
+const cursorDot = document.getElementById('cursorDot');
+
+let mouseX = window.innerWidth / 2;
+let mouseY = window.innerHeight / 2;
+let cursorX = mouseX;
+let cursorY = mouseY;
+
+window.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+  cursorDot.style.transform = `translate(${mouseX}px, ${mouseY}px) translate(-50%, -50%)`;
+});
+
+function renderCursor() {
+  cursorX += (mouseX - cursorX) * 0.28;
+  cursorY += (mouseY - cursorY) * 0.28;
+  cursor.style.transform = `translate(${cursorX}px, ${cursorY}px) translate(-50%, -50%)`;
+  requestAnimationFrame(renderCursor);
+}
+requestAnimationFrame(renderCursor);
+
+window.addEventListener('click', (e) => {
+  const ripple = document.createElement('div');
+  ripple.className = 'click-ripple';
+  ripple.style.left = `${e.clientX}px`;
+  ripple.style.top = `${e.clientY}px`;
+  document.body.appendChild(ripple);
+  
+  cursor.style.transform = `translate(${cursorX}px, ${cursorY}px) translate(-50%, -50%) scale(0.7)`;
+  setTimeout(() => {
+    cursor.style.transform = `translate(${cursorX}px, ${cursorY}px) translate(-50%, -50%) scale(1)`;
+  }, 180);
+
+  setTimeout(() => {
+    ripple.remove();
+  }, 700);
+});
+
+document.addEventListener('mouseover', (e) => {
+  if (e.target.matches('button, a, input, select, .card, .stage, .tag, .city-label, .bar i')) {
+    cursor.classList.add('hovering');
+  }
+});
+document.addEventListener('mouseout', (e) => {
+  if (e.target.matches('button, a, input, select, .card, .stage, .tag, .city-label, .bar i')) {
+    cursor.classList.remove('hovering');
+  }
+});
+
+// Tema Değiştirme Mantığı
+const themeToggleBtn = document.getElementById('themeToggle');
+const htmlEl = document.documentElement;
+
+function updateThemeIcon() {
+  const currentTheme = htmlEl.getAttribute('data-theme');
+  themeToggleBtn.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+  themeToggleBtn.title = currentTheme === 'dark' ? 'Aydınlık Mod' : 'Karanlık Mod';
+}
+
+const savedTheme = localStorage.getItem('km0_theme') || 'dark';
+htmlEl.setAttribute('data-theme', savedTheme);
+updateThemeIcon();
+
+themeToggleBtn.onclick = () => {
+  const currentTheme = htmlEl.getAttribute('data-theme');
+  const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  htmlEl.setAttribute('data-theme', newTheme);
+  localStorage.setItem('km0_theme', newTheme);
+  updateThemeIcon();
+  
+  document.body.style.transform = 'scale(0.995)';
+  setTimeout(() => { document.body.style.transform = 'none'; }, 250);
+  if (tab === 'map') initRealMap();
+};
+
+const TF0={road:{n:'Karayolu',f:.069},rail:{n:'Demiryolu',f:.025},sea:{n:'Denizyolu',f:.015},air:{n:'Havayolu',f:.63}};
+const CITY={Bursa:[40.19,29.06],'İstanbul':[41.01,28.98],Ankara:[39.93,32.86],'İzmir':[38.42,27.14],Antalya:[36.9,30.7],Adana:[37.0,35.32],Konya:[37.87,32.49],Trabzon:[41.0,39.72],Van:[38.5,43.4],'Şanlıurfa':[37.16,38.79]};
+const CAT=[['tomato','Domates','Sebze',1.5,2,'Antalya','road',0,1],['apple','Elma','Meyve',.5,1.5,'Konya','road',0,1],['potato','Patates','Sebze',.3,.8,'Konya','road',0,1],['lentil','Mercimek','Baklagil',.9,2.5,'Şanlıurfa','road',0,1],['milk','Süt','Süt ürünü',3,1.2,'Bursa','road',1,1],['chicken','Tavuk','Et',6,4,'Ankara','road',1,1],['beef','Dana eti','Et',30,16,'Konya','road',1,1],['wheat','Buğday','Tahıl',.6,.6,'Konya','rail',0,1],['banana','Muz','Meyve',.9,3,'Adana','sea',0,1],['orange','Portakal','Meyve',.4,1.4,'Adana','road',0,1]];
+const QD={tomato:5,apple:4,potato:6,lentil:2,milk:5,chicken:2,beef:1,wheat:8,banana:2,orange:3};
+let TF,B,dest,sel,SC,tab='ov',lMap=null;
+
+const R=(a,b)=>{const [x1,y1]=CITY[a],[x2,y2]=CITY[b],r=Math.PI/180,d=Math.sin((x2-x1)*r/2)**2+Math.cos(x1*r)*Math.cos(x2*r)*Math.sin((y2-y1)*r/2)**2;return Math.round(12742*Math.asin(Math.sqrt(d))*1.25)};
+const mk=(c,q)=>({id:c[0],name:c[1],cat:c[2],pf:c[3],price:c[4],origin:c[5],mode:c[6],refr:!!c[7],pkg:.12,q:q||QD[c[0]]||2,dist:null});
+
+function init(){
+  TF=JSON.parse(JSON.stringify(TF0));
+  dest='Bursa';
+  B=['tomato','apple','potato','lentil','milk','chicken','beef','wheat','banana','orange'].map(id=>mk(CAT.find(c=>c[0]==id)));
+  sel=0;
+  SC=[
+    {n:'Mevcut tedarik zinciri',fix:0,mode:'',pm:1},
+    {n:'Yerel tedarik zinciri',fix:50,mode:'road',pm:1.3},
+    {n:'Optimize edilmiş zincir',fix:0,mode:'rail',pm:1}
+  ];
+}
+
+const dist=i=>i.dist!=null?i.dist:(i.origin==dest?15:R(i.origin,dest));
+function calc(i,s){
+  s=s||{fix:0,mode:'',pm:1};
+  const d=s.fix>0?s.fix:dist(i),m=s.mode||i.mode,t=i.q/1000;
+  const prod=i.q*i.pf*s.pm,pkg=i.q*i.pkg,tr=t*d*TF[m].f,rf=i.refr?i.q*.15:0,val=i.q*i.price;
+  return{prod,pkg,tr,rf,tot:prod+pkg+tr+rf,d,val,m};
+}
+function agg(s){
+  const r=B.map(i=>calc(i,s)),S=k=>r.reduce((a,x)=>a+x[k],0),v=S('val');
+  return{r,prod:S('prod'),pkg:S('pkg'),tr:S('tr'),rf:S('rf'),tot:S('tot'),val:v,dsum:S('d'),kmd:v>0?r.reduce((a,x)=>a+x.d*x.val,0)/v:null};
+}
+
+const f=(x,n=1)=>x==null?'—':x.toLocaleString('tr-TR',{maximumFractionDigits:n,minimumFractionDigits:n});
+const lvl=(t,q)=>{const k=q>0?t/q:0;return k<1.5?['lo','Düşük tahmini emisyon']:k<6?['mo','Orta tahmini emisyon']:['hi','Yüksek tahmini emisyon']};
+const tag=(t,q)=>{const l=lvl(t,q);return `<span class="tag ${l[0]}">${l[1]}</span>`};
+const PG=[['ov','Genel Bakış'],['sim','Gıda Simülasyonu'],['map','Tedarik Zinciri Haritası'],['lca','LCA Analizi'],['kmd','KM/$ Endeksi'],['scn','Senaryo Karşılaştırma'],['meth','Veri ve Metodoloji'],['abt','Proje Hakkında']];
+
+function go(t){tab=t;document.getElementById('nav').classList.remove('open');render();scrollTo(0,0)}
+function resetAll(){init();render()}
+function nav(){document.getElementById('nav').innerHTML='<h1>KilometreSıfır<small>Km0 · karar destek platformu</small></h1>'+PG.map(p=>`<button class="${p[0]==tab?'on':''}" onclick="go('${p[0]}')">${p[1]}</button>`).join('')}
+document.getElementById('menu').onclick=()=>document.getElementById('nav').classList.toggle('open');
+
+const COL={prod:'#167D5A',pkg:'#D89B35',tr:'#123D32',rf:'#5aa7c9'};
+const NM={prod:'Tarımsal üretim',pkg:'Paketleme',tr:'Taşıma',rf:'Soğutma ve depolama'};
+
+function comp(a){
+  const tot=a.tot||1;
+  let h='<div class="bar" role="img" aria-label="Emisyon bileşenleri çubuğu">'+['prod','pkg','tr','rf'].map(k=>`<i style="width:${a[k]/tot*100}%;background:${COL[k]}" title="${NM[k]}"></i>`).join('')+'</div><div class="lg">';
+  h+=['prod','pkg','tr','rf'].map(k=>`<span><em style="background:${COL[k]}"></em>${NM[k]}: ${f(a[k])} kg (%${f(a[k]/tot*100,0)})</span>`).join('');
+  return h+'<span>İşleme, perakende, israf: modele dahil değil (dışlandı)</span></div>';
+}
+
+function insight(a){
+  const sh=a.tot?a.tr/a.tot*100:0;
+  return `Bu sepette taşıma, toplam emisyonun yalnızca %${f(sh)} kadarını oluşturuyor. `+(sh<15?'Yani mesafeyi kısaltmak tek başına büyük fark yaratmaz; üretim yöntemi ve ürün türü belirleyicidir.':'Taşıma payı yüksek; mod değişimi (ör. demiryolu) anlamlı fark yaratabilir. Yine de üretim emisyonlarını göz ardı etmeyin.');
+}
+
+function animateNumbers(){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach(el=>{
+    const target=parseFloat(el.dataset.count);
+    const dec=parseInt(el.dataset.dec||'1',10);
+    if(isNaN(target)) return;
+    const dur=750, start=performance.now();
+    function step(now){
+      const p=Math.min((now-start)/dur,1);
+      const ease=1-Math.pow(1-p,4);
+      el.textContent=f(target*ease,dec);
+      if(p<1) requestAnimationFrame(step);
+      else el.textContent=f(target,dec);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function render(){
+  nav();
+  const ttl=document.getElementById('ttl');
+  ttl.textContent=PG.find(p=>p[0]==tab)[1];
+  ttl.style.animation='none';
+  void ttl.offsetWidth;
+  ttl.style.animation='slideInBounce .4s cubic-bezier(.22,1,.36,1) both';
+
+  const v=document.getElementById('v');
+  v.classList.remove('anim-view');
+  void v.offsetWidth;
+  v.classList.add('anim-view');
+  v.innerHTML=({ov,sim,map,lca,kmd,scn,meth,abt})[tab]();
+  if(tab=='sim') live();
+  if(tab=='map') initRealMap();
+  animateNumbers();
+}
+
+function ov(){
+  const a=agg();
+  return `<div class="hero"><h1>KilometreSıfır</h1><p><b>Gıdanın mesafesinden sistemin etkisine.</b></p><p>Food miles, yaşam döngüsü değerlendirmesi ve coğrafi verileri birleştirerek gıda tedarik zincirlerinin çevresel ve ekonomik etkilerini inceleyin.</p><button class="btn" style="background:#DDF3E7;color:#123D32" onclick="go('sim')">Simülasyonu Başlat</button></div>
+  <h3>Mevcut sepet özeti</h3><div class="grid">
+  <div class="card m"><b data-count="${a.tot}" data-dec="1">${f(a.tot)}</b><span>Toplam tahmini emisyon (kg CO₂e)</span></div>
+  <div class="card m"><b data-count="${a.dsum}" data-dec="0">${f(a.dsum,0)}</b><span>Toplam taşıma mesafesi (km)</span></div>
+  <div class="card m"><b ${a.kmd!=null?`data-count="${a.kmd}" data-dec="0"`:''}>${f(a.kmd,0)}</b><span>Ortalama KM/$ (değer ağırlıklı)</span></div>
+  <div class="card m"><b data-count="${a.tr}" data-dec="2">${f(a.tr,2)}</b><span>Taşıma emisyonu (kg CO₂e)</span></div>
+  <div class="card m"><b data-count="${a.prod}" data-dec="1">${f(a.prod)}</b><span>Üretim emisyonu (kg CO₂e)</span></div>
+  <div class="card m"><b data-count="${B.length}" data-dec="0">${B.length}</b><span>Sepetteki ürün sayısı</span></div></div>
+  <h3>Emisyon bileşimi</h3><div class="card">${comp(a)}</div>
+  <h3>Araştırma notu</h3><div class="note">${insight(a)} Tüm değerler eğitim amaçlı örnek varsayımlardır.</div>`;
+}
+
+function sim(){
+  return `<div class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><div><label for="dst">Varış noktası</label><br><select id="dst" onchange="dest=this.value;render()">${Object.keys(CITY).map(c=>`<option ${c==dest?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div><label for="add">Ürün ekle</label><br><select id="add">${CAT.map(c=>`<option value="${c[0]}">${c[1]} (${c[2]})</option>`).join('')}</select></div><button class="btn" onclick="B.push(mk(CAT.find(c=>c[0]==add.value)));render()">Ekle</button>
+  <div><label for="q">Ara</label><br><input id="q" placeholder="Ürün adı" oninput="fl(this.value)"></div></div>
+  <div id="live" class="card" style="margin-top:14px"></div><div id="items">`+B.map((i,k)=>itm(i,k)).join('')+`</div>`;
+}
+
+function itm(i,k){
+  return `<div class="card" style="margin-top:14px" data-n="${i.name.toLowerCase()}"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>${i.name} <small style="color:var(--mu)">· ${i.cat} · veri: örnek varsayım</small></b><button class="btn ghost" aria-label="${i.name} ürününü kaldır" onclick="B.splice(${k},1);sel=0;render()">Kaldır</button></div>
+  <div class="item"><div><label>Miktar (kg)</label><input type="number" min="0" step=".5" value="${i.q}" oninput="u(${k},'q',+this.value)" aria-label="Miktar kg"><input type="range" min="0" max="50" step=".5" value="${i.q}" oninput="u(${k},'q',+this.value);this.previousElementSibling.value=this.value" aria-label="Miktar kaydırıcı"></div>
+  <div><label>Üretim yeri</label><select onchange="u(${k},'origin',this.value,1)">${Object.keys(CITY).map(c=>`<option ${c==i.origin?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div><label>Mesafe (km, yaklaşık)</label><input type="number" min="0" value="${dist(i)}" onchange="u(${k},'dist',+this.value,1)"></div>
+  <div><label>Taşıma modu</label><select onchange="u(${k},'mode',this.value)">${Object.keys(TF).map(m=>`<option value="${m}" ${m==i.mode?'selected':''}>${TF[m].n}</option>`).join('')}</select></div>
+  <div><label>Üretim faktörü (kg CO₂e/kg)</label><input type="number" step=".1" min="0" value="${i.pf}" onchange="u(${k},'pf',+this.value)"></div>
+  <div><label>Fiyat ($/kg)</label><input type="number" step=".1" min="0" value="${i.price}" onchange="u(${k},'price',+this.value)"></div>
+  <div><label><input type="checkbox" ${i.refr?'checked':''} onchange="u(${k},'refr',this.checked)"> Soğutma gerekli</label></div>
+  <div id="r${k}"></div></div></div>`;
+}
+
+function fl(s){document.querySelectorAll('#items [data-n]').forEach(e=>e.style.display=e.dataset.n.includes(s.toLowerCase())?'':'none')}
+function u(k,p,v,r){if(p=='q'&&(!(v>=0)))v=0;if(p=='origin')B[k].dist=null;B[k][p]=v;if(r)render();else live()}
+function live(){
+  const a=agg(),L=document.getElementById('live');if(!L)return;
+  L.innerHTML=`<b>Toplam: ${f(a.tot)} kg CO₂e</b> · taşıma ${f(a.tr,2)} · üretim ${f(a.prod)} · KM/$ ${a.kmd==null?'<span class="hi">Toplam değer 0; endeks hesaplanamaz.</span>':f(a.kmd,0)}${comp(a)}`;
+  a.r.forEach((x,k)=>{const e=document.getElementById('r'+k);if(e)e.innerHTML=`<label>Sonuç</label><b>${f(x.tot)} kg CO₂e</b><br><small>taşıma: ${x.tr.toFixed(2)} · ${x.d} km</small><br>${tag(x.tot,B[k].q)}`});
+}
+
+function map(){
+  if(!B[sel])sel=0;
+  const i=B[sel],x=calc(i);
+  return `<div class="card">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <div><label for="ps"><b>Ürün seç:</b></label> <select id="ps" onchange="sel=+this.value;render()">${B.map((b,k)=>`<option value="${k}" ${k==sel?'selected':''}>${b.name} (${b.origin} → ${dest})</option>`).join('')}</select></div>
+      <small style="color:var(--mu)">Haritayı yakınlaştırabilir ve şehir noktalarına tıklayabilirsiniz</small>
+    </div>
+    <div id="real-map" role="region" aria-label="İnteraktif tedarik zinciri haritası"></div>
+    <div class="lg" style="margin-top:10px">
+      <span><em style="background:#167D5A;border-radius:50%"></em>Üretim bölgesi</span>
+      <span><em style="background:#123D32"></em>Varış (tüketim: ${dest})</span>
+      <span><em style="background:#D89B35;clip-path:polygon(50% 0%, 0% 100%, 100% 100%)"></em>Diğer merkezler</span>
+      <span><em style="background:#C74A4A;height:4px"></em>Seçili aktif rota</span>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card m"><b data-count="${x.d}" data-dec="0">${x.d} km</b><span>${i.origin} → ${dest} (yaklaşık)</span></div>
+    <div class="card m"><b>${TF[x.m].n}</b><span>Taşıma modu</span></div>
+    <div class="card m"><b data-count="${x.tr}" data-dec="2">${f(x.tr,2)} kg</b><span>Taşıma emisyonu</span></div>
+    <div class="card m"><b data-count="${x.tot}" data-dec="1">${f(x.tot)} kg</b><span>Ürün toplam emisyonu</span></div>
+  </div>
+  <div class="note">Harita altlığı OpenStreetMap & CARTO üzerinden canlı yüklenmektedir. Şehir konumları gerçek il merkezi koordinatlarıdır.</div>`;
+}
+
+function getCurvePoints(p1, p2) {
+  if (p1[0] === p2[0] && p1[1] === p2[1]) return [p1];
+  const latlngs = [];
+  const offsetX = p2[1] - p1[1];
+  const offsetY = p2[0] - p1[0];
+  const r = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
+  const theta = Math.atan2(offsetY, offsetX);
+  const thetaOffset = Math.PI / 10;
+  const r2 = (r / 2) / Math.cos(thetaOffset);
+  const theta2 = theta + thetaOffset;
+  const midX = p1[1] + r2 * Math.cos(theta2);
+  const midY = p1[0] + r2 * Math.sin(theta2);
+
+  for (let t = 0; t <= 1.001; t += 0.05) {
+    const lat = (1 - t) * (1 - t) * p1[0] + 2 * (1 - t) * t * midY + t * t * p2[0];
+    const lng = (1 - t) * (1 - t) * p1[1] + 2 * (1 - t) * t * midX + t * t * p2[1];
+    latlngs.push([lat, lng]);
+  }
+  return latlngs;
+}
+
+function initRealMap(){
+  const container = document.getElementById('real-map');
+  if (!container) return;
+
+  if (typeof L === 'undefined') {
+    container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--mu)">Harita kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.</div>';
+    return;
+  }
+
+  if (lMap) {
+    lMap.remove();
+    lMap = null;
+  }
+
+  lMap = L.map('real-map', { scrollWheelZoom: true }).setView([39.0, 35.2], 6);
+
+  const currentTheme = htmlEl.getAttribute('data-theme');
+  const tileUrl = currentTheme === 'dark' 
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const attribution = currentTheme === 'dark'
+    ? '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    : '&copy; OpenStreetMap katkıcıları';
+
+  L.tileLayer(tileUrl, { maxZoom: 18, attribution }).addTo(lMap);
+
+  const destCoords = CITY[dest];
+  const activeItem = B[sel];
+
+  B.forEach((b, k) => {
+    if (k === sel) return;
+    const origCoords = CITY[b.origin];
+    if (!origCoords || b.origin === dest) return;
+    const curve = getCurvePoints(origCoords, destCoords);
+    L.polyline(curve, {
+      color: currentTheme === 'dark' ? '#52c99a' : '#167D5A',
+      weight: 1.5,
+      opacity: 0.45,
+      dashArray: '4, 6'
+    }).addTo(lMap);
+  });
+
+  if (activeItem && CITY[activeItem.origin]) {
+    const origCoords = CITY[activeItem.origin];
+    if (activeItem.origin !== dest) {
+      const activeCurve = getCurvePoints(origCoords, destCoords);
+      L.polyline(activeCurve, {
+        color: '#C74A4A',
+        weight: 6,
+        opacity: 0.25
+      }).addTo(lMap);
+      L.polyline(activeCurve, {
+        color: '#C74A4A',
+        weight: 3.5,
+        opacity: 0.95,
+        dashArray: '14, 14',
+        className: 'animated-route'
+      }).addTo(lMap);
+    } else {
+      L.circle(destCoords, {
+        radius: 18000,
+        color: '#C74A4A',
+        fillColor: '#C74A4A',
+        fillOpacity: 0.15,
+        weight: 2,
+        dashArray: '6, 6'
+      }).addTo(lMap);
+    }
+  }
+
+  Object.keys(CITY).forEach(c => {
+    const coords = CITY[c];
+    const isDest = c === dest;
+    const isOrigin = B.some(b => b.origin === c);
+    const itemsFromHere = B.filter(b => b.origin === c);
+
+    let iconHtml = '';
+    if (isDest) {
+      iconHtml = `<div class="pin-wrap"><div class="pin-dest-pulse"></div><div style="width:16px;height:16px;background:#123D32;border:2.5px solid #fff;border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div></div>`;
+    } else if (isOrigin) {
+      iconHtml = `<div class="pin-wrap"><div class="pin-pulse"></div><div style="width:14px;height:14px;background:#167D5A;border:2.5px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div></div>`;
+    } else {
+      iconHtml = `<div class="pin-wrap"><div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid #D89B35;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))"></div></div>`;
+    }
+
+    const customIcon = L.divIcon({
+      html: iconHtml,
+      className: '',
+      iconSize: [20, 20],
+      iconAnchor: [10, 10]
+    });
+
+    const marker = L.marker(coords, { icon: customIcon }).addTo(lMap);
+    marker.bindTooltip(c, {
+      permanent: true,
+      direction: 'right',
+      offset: [8, 0],
+      className: 'city-label'
+    });
+
+    let popupContent = `<b>${c}</b><br>`;
+    if (isDest) popupContent += `<span style="color:var(--fg);font-weight:700">● Varış / Tüketim Noktası</span><br>`;
+    if (itemsFromHere.length > 0) {
+      popupContent += `<small>Üretilen ürünler: <b>${itemsFromHere.map(x => x.name).join(', ')}</b></small>`;
+    } else if (!isDest) {
+      popupContent += `<small>Pazar / dağıtım merkezi (örnek)</small>`;
+    }
+    marker.bindPopup(popupContent);
+  });
+
+  if (activeItem && CITY[activeItem.origin] && activeItem.origin !== dest) {
+    const bounds = L.latLngBounds([CITY[activeItem.origin], destCoords]);
+    lMap.fitBounds(bounds, { padding: [55, 55], maxZoom: 7 });
+  }
+}
+
+const ST=[['Tarımsal üretim','Toprak işleme, gübre, sulama, arazi kullanımı. Genelde gıda emisyonunun en büyük payı.','prod'],['İşleme','Ürünün dönüştürülmesi, enerji kullanımı.',null],['Paketleme','Ambalaj malzemesi üretimi (örnek katsayı: 0,12 kg CO₂e/kg).','pkg'],['Taşıma','Ton-km × mod faktörü. Mesafeye ve moda bağlı.','tr'],['Depolama ve soğutma','Soğuk zincir enerjisi (örnek: 0,15 kg CO₂e/kg, soğutma işaretli ürünlerde).','rf'],['Perakende','Mağaza enerjisi, raf ömrü.',null],['Tüketim ve israf','Evde pişirme, gıda israfı.',null]];
+let ls=0;
+
+function lca(){
+  const a=agg(),s=ST[ls];
+  return `<div class="grid">`+ST.map((x,k)=>`<button class="stage ${k==ls?'on':''}" onclick="ls=${k};render()"><b>${x[0]}</b><br><small>${x[2]?'Modelde dahil':'Dışlandı'}</small></button>`).join('')+`</div>
+  <div class="card" style="margin-top:14px"><h3 style="margin-top:0">${s[0]}</h3><p>${s[1]}</p><p><b>Tahmini katkı:</b> ${s[2]?f(a[s[2]])+' kg CO₂e (%'+f(a[s[2]]/(a.tot||1)*100,0)+')':'Hesaplanmıyor; bu aşama modelde yok.'}</p></div>
+  <div class="card" style="margin-top:14px"><b>Sistem sınırı:</b> Cradle-to-gate (üretim kapısına kadar), cradle-to-retail (perakendeye kadar) ve cradle-to-grave (tüketim ve atık dahil) farklı kapsamlardır. Bu model üretim, paketleme, taşıma ve soğutmayı içerir; işleme, perakende ve israf dışarıdadır.</div>`;
+}
+
+function kmd(){
+  const a=agg();
+  return `<div class="card"><b>KM/$ = Σ(mesafe × ürün değeri) / Σ(ürün değeri)</b><p>Ürün değeri = miktar × fiyat/kg. Mesafe ürüne özeldir.</p><p style="font-size:30px;font-weight:800;color:var(--fg)" ${a.kmd!=null?`data-count="${a.kmd}" data-dec="0"`:''}>${a.kmd==null?'Toplam değer sıfır: hesaplanamaz.':f(a.kmd,0)+' km/$'}</p></div>
+  <div class="card" style="margin-top:14px"><table><thead><tr><th>Ürün</th><th>Mesafe (km)</th><th>Değer ($)</th><th>Ağırlıklı katkı</th></tr></thead><tbody>${a.r.map((x,k)=>`<tr><td>${B[k].name}</td><td>${x.d}</td><td>${f(x.val)}</td><td>${a.val?f(x.d*x.val/a.val,1):'—'}</td></tr>`).join('')}</table></div>
+  <div class="note">KM/$ ekonomik-mesafe göstergesidir; doğrudan karbon emisyonu ölçüsü değildir.</div>`;
+}
+
+function scn(){
+  const A=SC.map(s=>agg(s)),mn=Math.min(...A.map(a=>a.tot)),mx=Math.max(...A.map(a=>a.tot))||1,W=A.findIndex(a=>a.tot==mn);
+  const win=SC.map((s,k)=>k).sort((a,b)=>A[a].tot-A[b].tot);
+  const ex=A[1].tot>A[0].tot?'Yerel senaryo bu varsayımlarla daha yüksek emisyon verdi: üretim faktörü çarpanı (ör. ısıtmalı seracılık) kısalan mesafenin kazancını aştı.':A[1].tot<A[0].tot?'Yerel senaryo, bu varsayımlarla daha düşük emisyon verdi.':'Yerel ve mevcut senaryo eşit.';
+  return `<div class="grid">`+SC.map((s,k)=>`<div class="card"><b>${s.n}</b><br><label>Sabit mesafe km (0 = değiştirme)</label><br><input type="number" min="0" value="${s.fix}" onchange="SC[${k}].fix=+this.value;render()"><br><label>Taşıma modu</label><br><select onchange="SC[${k}].mode=this.value;render()"><option value="">Ürünün modu</option>${Object.keys(TF).map(m=>`<option value="${m}" ${s.mode==m?'selected':''}>${TF[m].n}</option>`).join('')}</select><br><label>Üretim faktörü çarpanı</label><br><input type="number" step=".1" min="0" value="${s.pm}" onchange="SC[${k}].pm=+this.value;render()"></div>`).join('')+`</div>
+  <div class="card" style="margin-top:14px"><table><thead><tr><th>Gösterge</th>${SC.map((s,k)=>`<th>${s.n}${k==W?' ✔ En düşük':''}</th>`).join('')}</tr></thead><tbody>
+  ${[['Toplam emisyon (kg CO₂e)','tot',1],['Üretim emisyonu','prod',1],['Taşıma emisyonu','tr',2],['KM/$','kmd',0],['Toplam mesafe (km)','dsum',0],['Toplam değer ($)','val',1]].map(r=>`<tr><td>${r[0]}</td>${A.map(a=>`<td>${f(a[r[1]],r[2])}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="card" style="margin-top:14px"><b>Toplam emisyon karşılaştırması</b>`+A.map((a,k)=>`<div style="margin-top:10px">${SC[k].n}: <b>${f(a.tot)} kg</b><div class="scn-bar" style="margin-top:4px;width:${a.tot/mx*100}%;background:${k==W?'linear-gradient(90deg,#167D5A,#22a87a)':'#737D76'}"></div></div>`).join('')+`</div>
+  <div class="note">Sıralama (düşükten yükseğe): ${win.map(k=>SC[k].n).join(' < ')}. ${ex}</div>`;
+}
+
+function meth(){
+  const Q=[['Poore & Nemecek (2018), Science','Küresel gıda LCA veri seti','kg CO₂e/kg','Küresel','Referans tahmin'],['Our World in Data','Gıda emisyonları derlemesi','kg CO₂e/kg','Küresel','Referans tahmin'],['UK Government GHG Conversion Factors (BEIS)','Yük taşımacılığı faktörleri','kg CO₂e/ton-km','Birleşik Krallık','Referans tahmin'],['IPCC, EEA','Taşıma varsayılan katsayıları','g CO₂/tkm','Uluslararası','Doğrulanmamış referans'],['TÜİK, T.C. Tarım ve Orman Bakanlığı','Üretim ve alan istatistikleri','ton, ha','Türkiye','Modelde dışarıda'],['OpenStreetMap / CARTO','Harita altlığı','—','Dünya','Konumlar için']];
+  return `<h3 style="margin-top:0">Formüller ve birimler</h3><div class="card"><p>Üretim = miktar (kg) × faktör (kg CO₂e/kg)<br>Taşıma = (kg/1000) × km × faktör (kg CO₂e/ton-km)<br>Paketleme = miktar × 0,12 · Soğutma = miktar × 0,15<br>Toplam = üretim + paketleme + taşıma + soğutma<br>KM/$ = Σ(mesafe × değer) / Σ(değer)</p></div>
+  <h3>Taşıma faktörleri (düzenlenebilir, kg CO₂e/ton-km) <span class="tag mo">Kullanıcı tanımlı olabilir</span></h3><div class="card">${Object.keys(TF).map(m=>`<label>${TF[m].n} <input type="number" step=".001" min="0" value="${TF[m].f}" onchange="TF.${m}.f=+this.value"></label> `).join('')}</div>
+  <h3>Kaynaklar</h3><div class="card"><table><thead><tr><th>Kaynak</th><th>İçerik</th><th>Birim</th><th>Kapsam</th><th>Veri kalitesi</th></tr></thead><tbody>${Q.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')}</table></div>
+  <h3>Sınırlamalar</h3><div class="note">Modelde işleme, perakende ve israf yok. Yerel gıda her zaman daha sürdürülebilir değildir; taşıma çoğu gıdada toplam emisyonun küçük bir kısmıdır.</div>`;
+}
+
+function abt(){
+  return `<div class="card"><h3 style="margin-top:0">KilometreSıfır (Km0)</h3><p><b>Gıdanın mesafesinden sistemin etkisine.</b></p><p>KilometreSıfır, gıda tedarik zincirlerinin çevresel ve ekonomik etkilerini daha anlaşılır hale getirmek amacıyla geliştirilen eğitim odaklı bir karar destek platformudur. Gıda kilometreleri, yaşam döngüsü değerlendirmesi ve karbon emisyonlarını bir araya getirir.</p><p><b>Teknoloji:</b> HTML, CSS, JavaScript, Leaflet.js, CARTO & OpenStreetMap.</p></div>`;
+}
+
+init();
+render();
+</script>
+</body>
+</html>
