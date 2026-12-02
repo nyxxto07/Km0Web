@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KilometreSıfır (Km0) - Gıda Lojistiği ve Karbon Simülasyonu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Animations & Transitions */
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 12px rgba(34, 197, 94, 0.8)); }
+        }
+        @keyframes shakeWarning {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        @keyframes floatBadge {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        @keyframes truckMove {
+            0% { offset-distance: 0%; }
+            100% { offset-distance: 100%; }
+        }
+
+        .pulse-effect { animation: pulseGlow 2.5s infinite ease-in-out; }
+        .shake-effect { animation: shakeWarning 0.5s ease-in-out; }
+        .float-badge { animation: floatBadge 3s infinite ease-in-out; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Leaflet Dark / Clean Customizations */
+        .leaflet-container { width: 100%; height: 100%; border-radius: 1rem; z-index: 10; }
+        
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-emerald-800 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-emerald-700 p-2.5 rounded-2xl shadow-inner border border-emerald-600">
+                    <i class="fa-solid fa-seedling text-emerald-300 text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight flex items-center gap-2">
+                        KilometreSıfır <span class="text-xs bg-emerald-600 px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold">Km0 v2.4</span>
+                    </h1>
+                    <p class="text-xs text-emerald-200">Gıda Alışveriş Sepeti, Lojistik Rota & Karbon Simülasyon Motoru</p>
+                </div>
+            </div>
+            
+            <!-- Live Global Metric Pills -->
+            <div class="flex items-center gap-3 flex-wrap justify-center">
+                <div class="bg-emerald-900/60 border border-emerald-700/50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-earth-americas text-emerald-400"></i>
+                    <span>Tasarruf Sınıfı: <strong id="headerSchoolRank" class="text-emerald-300">#2 Bursa Anadolu</strong></span>
+                </div>
+                <div class="bg-emerald-900/60 border border-emerald-700/50 px-3 py-1.5 rounded-xl text-xs flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-award text-amber-400"></i>
+                    <span>Açılan Rozet: <strong id="headerBadgeCount" class="text-amber-300">1 / 5</strong></span>
+                </div>
+                <button onclick="resetSimulation()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition shadow active:scale-95 flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i> Sıfırla
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT COLUMN: Control Panels & Sepet (5 Cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Sepet & Gıda Girdileri Paneli -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 transition-all duration-300 hover:shadow-md">
+                <div class="flex items-center justify-between mb-4 border-b pb-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-basket-shopping text-emerald-600"></i> Alışveriş Sepeti & Ürün Seçimi
+                    </h2>
+                    <span id="totalFoodKgBadge" class="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold">12.5 kg Toplam</span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Food Item 1: Sığır Eti -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-cow text-amber-700"></i> Sığır Eti (Hayvancılık)
+                            </span>
+                            <span class="text-xs font-bold text-slate-600"><span id="valBeef">2.0</span> kg</span>
+                        </div>
+                        <input type="range" id="sliderBeef" min="0" max="20" step="0.5" value="2" 
+                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 transition"
+                            oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>0 kg</span>
+                            <span>LCA: ~40 kg CO₂e/kg</span>
+                            <span>20 kg</span>
+                        </div>
+                    </div>
+
+                    <!-- Food Item 2: Süt ve Süt Ürünleri -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-cheese text-amber-500"></i> Süt & Peynir (Yerel/Endüstriyel)
+                            </span>
+                            <span class="text-xs font-bold text-slate-600"><span id="valMilk">5.0</span> kg</span>
+                        </div>
+                        <input type="range" id="sliderMilk" min="0" max="30" step="1" value="5" 
+                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 transition"
+                            oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>0 kg</span>
+                            <span>LCA: ~3.2 kg CO₂e/kg</span>
+                            <span>30 kg</span>
+                        </div>
+                    </div>
+
+                    <!-- Food Item 3: Yerel Sera / Tarla Sebzeleri -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-carrot text-orange-500"></i> Sebze & Meyve (Tarım)
+                            </span>
+                            <span class="text-xs font-bold text-slate-600"><span id="valVeg">5.5</span> kg</span>
+                        </div>
+                        <input type="range" id="sliderVeg" min="0" max="50" step="1" value="5.5" 
+                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 transition"
+                            oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>0 kg</span>
+                            <span>LCA: ~0.9 kg CO₂e/kg</span>
+                            <span>50 kg</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lojistik & Mesafe Rotası Seçimi -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 transition-all duration-300 hover:shadow-md">
+                <div class="flex items-center justify-between mb-4 border-b pb-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-route text-emerald-600"></i> Lojistik & Tedarik Zinciri
+                    </h2>
+                    <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-medium">Mod & Mesafe</span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Taşıma Modu Seçimi -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-2">Taşıma Modu ve GHG Katsayısı</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="setTransportMode('truck', 0.069)" id="btnTruck" 
+                                class="transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm">
+                                <i class="fa-solid fa-truck text-sm"></i> Karayolu (~0.069)
+                            </button>
+                            <button type="button" onclick="setTransportMode('train', 0.020)" id="btnTrain" 
+                                class="transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                                <i class="fa-solid fa-train text-sm"></i> Demiryolu (~0.020)
+                            </button>
+                            <button type="button" onclick="setTransportMode('ship', 0.010)" id="btnShip" 
+                                class="transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                                <i class="fa-solid fa-ship text-sm"></i> Denizyolu (~0.010)
+                            </button>
+                            <button type="button" onclick="setTransportMode('air', 0.630)" id="btnAir" 
+                                class="transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                                <i class="fa-solid fa-plane text-sm"></i> Havayolu (~0.630)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mesafe Kaydırıcısı -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-semibold text-slate-600">Tedarik Mesafesi (Km)</label>
+                            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded"><span id="valDistance">350</span> km</span>
+                        </div>
+                        <input type="range" id="sliderDistance" min="10" max="3000" step="10" value="350" 
+                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 transition"
+                            oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>10 km (Km0 Yerel)</span>
+                            <span>1500 km (Ulusal)</span>
+                            <span>3000 km (İthal)</span>
+                        </div>
+                    </div>
+
+                    <!-- Soğuk Zincir / Üretim Yöntemi Toggle -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-700 block">Sera / Soğuk Zincir Enerjisi</span>
+                            <span class="text-[10px] text-slate-400">Fosil yakıtlı soğutma vs. Jeotermal / Doğal</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggleColdChain" class="sr-only peer" checked onchange="updateSimulation()">
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- RIGHT COLUMN: Map & Live Metrics / Gamification (7 Cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+
+            <!-- Realtime Metrics & Gauge Panel -->
+            <div id="gaugeCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 transition-all duration-500">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <!-- Metric 1: Toplam Karbon Emisyonu -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/70 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-smog text-rose-500"></i> Toplam Emisyon
+                        </span>
+                        <div class="my-2">
+                            <span id="outTotalEmission" class="text-2xl font-extrabold text-slate-800 tracking-tight">--</span>
+                            <span class="text-xs font-semibold text-slate-500 ml-1">kg CO₂e</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                            <div id="carbonBarFill" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 30%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Metric 2: KM / $ Ekonomik Verimlilik İndeksi -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/70 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-line text-blue-500"></i> KM / $ İndeksi
+                        </span>
+                        <div class="my-2">
+                            <span id="outKmDollarIndex" class="text-2xl font-extrabold text-slate-800 tracking-tight">--</span>
+                            <span class="text-xs font-semibold text-slate-500 ml-1">km/USD</span>
+                        </div>
+                        <span id="indexStatusText" class="text-[10px] text-emerald-600 font-semibold">Optimum Tedarik Aralığı</span>
+                    </div>
+
+                    <!-- Metric 3: Su Tasarrufu & Eşdeğer -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/70 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-droplet text-cyan-500"></i> Ağaç Eşdeğeri
+                        </span>
+                        <div class="my-2">
+                            <span id="outTreeEquivalent" class="text-2xl font-extrabold text-slate-800 tracking-tight">--</span>
+                            <span class="text-xs font-semibold text-slate-500 ml-1">Ağaç / Ay</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400">Emilimi gereken miktar</span>
+                    </div>
+                </div>
+
+                <!-- Live Carbon Alert Box -->
+                <div id="carbonAlertBox" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3 transition-all duration-300">
+                    <div id="alertIconContainer" class="bg-emerald-600 text-white w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                        <i id="alertIcon" class="fa-solid fa-shield-heart text-sm"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h4 id="alertTitle" class="text-xs font-bold text-emerald-900">Km0 Sürdürülebilirlik Seviyesi Mükemmel!</h4>
+                        <p id="alertDesc" class="text-[11px] text-emerald-700">Yerel tedarik tercihiniz sayesinde karbon salınımı minimumda tutuluyor.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Leaflet Interactive Map Canvas Component -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col h-[380px] relative">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot text-emerald-600"></i> Canlı Lojistik Haritası (Tarladan Masaya)
+                    </h3>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Çiftlik</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span> Tüketim Merkezi</span>
+                    </div>
+                </div>
+                <div id="map" class="flex-1 rounded-xl shadow-inner border border-slate-100"></div>
+            </div>
+
+            <!-- Gamification & Leaderboard Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Rozetler & Başarılar -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-3 border-b pb-2">
+                        <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-medal text-amber-500"></i> Çevre Rozetleri
+                        </h4>
+                        <span class="text-[10px] text-slate-400">Kilidi Açılanlar</span>
+                    </div>
+                    <div id="badgeContainer" class="grid grid-cols-3 gap-3 my-2">
+                        <!-- Badge 1 -->
+                        <div id="badge1" class="badge-item bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center transition opacity-50 grayscale flex flex-col items-center justify-center">
+                            <div class="bg-emerald-100 text-emerald-700 w-9 h-9 rounded-full flex items-center justify-center mb-1 text-sm shadow-sm">
+                                <i class="fa-solid fa-leaf"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 leading-tight">Km0 Elçisi</span>
+                        </div>
+                        <!-- Badge 2 -->
+                        <div id="badge2" class="badge-item bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center transition opacity-50 grayscale flex flex-col items-center justify-center">
+                            <div class="bg-blue-100 text-blue-700 w-9 h-9 rounded-full flex items-center justify-center mb-1 text-sm shadow-sm">
+                                <i class="fa-solid fa-train"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 leading-tight">Yeşil Lojistikçi</span>
+                        </div>
+                        <!-- Badge 3 -->
+                        <div id="badge3" class="badge-item bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center transition opacity-50 grayscale flex flex-col items-center justify-center">
+                            <div class="bg-amber-100 text-amber-700 w-9 h-9 rounded-full flex items-center justify-center mb-1 text-sm shadow-sm">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 leading-tight">Karbon Avcısı</span>
+                        </div>
+                    </div>
+                    <p id="badgeStatusMsg" class="text-[11px] text-slate-500 text-center italic mt-1">
+                        Mesafeyi kısaltarak ve yerel ürün seçerek rozetlerin kilidini aç!
+                    </p>
+                </div>
+
+                <!-- Okullar Arası Liderlik Tablosu (Leaderboard) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-3 border-b pb-2">
+                        <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-trophy text-amber-500"></i> Okullar Arası Karbon Ligi
+                        </h4>
+                        <span class="text-[10px] text-emerald-600 font-bold animate-pulse">CANLI YARIŞ</span>
+                    </div>
+                    <div class="space-y-2.5 my-1" id="leaderboardList">
+                        <!-- School 1 -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1">
+                                <span class="text-slate-700">1. Nilüfer Fen Lisesi</span>
+                                <span class="text-emerald-700 font-bold"><span id="scoreSchool1">1,450</span> kg CO₂ tasarruf</span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                <div id="barSchool1" class="bg-emerald-500 h-full rounded-full transition-all duration-700" style="width: 85%"></div>
+                            </div>
+                        </div>
+                        <!-- School 2 (User Class) -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1">
+                                <span class="text-emerald-800 font-bold">2. Sizin Sınıfınız (Km0)</span>
+                                <span id="userSchoolScoreVal" class="text-emerald-700 font-bold">1,210 kg</span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                <div id="barSchoolUser" class="bg-emerald-600 h-full rounded-full transition-all duration-700" style="width: 72%"></div>
+                            </div>
+                        </div>
+                        <!-- School 3 -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1">
+                                <span class="text-slate-700">3. Atatürk Anadolu Lisesi</span>
+                                <span class="text-slate-600">980 kg</span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                <div class="bg-slate-400 h-full rounded-full" style="width: 55%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-4 text-center text-xs text-slate-500">
+        <p>KilometreSıfır (Km0) Simülasyon Motoru &bull; Poore & Nemecek (2018) LCA Verileri & UK GHG Gıda Lojistiği Faktörleri</p>
+    </footer>
+
+    <!-- Simulation Script Engine -->
+    <script>
+        // Global Simulation State Variables
+        let state = {
+            beefKg: 2.0,      // kg
+            milkKg: 5.0,      // kg
+            vegKg: 5.5,       // kg
+            distanceKm: 350,  // km
+            transportMode: 'truck',
+            transportFactor: 0.069, // kg / ton-km
+            coldChainActive: true,
+            unlockedBadges: { badge1: false, badge2: false, badge3: false }
+        };
+
+        // Leaflet Map & Markers Setup
+        let map;
+        let routePolyline = null;
+        let originMarker = null;
+        let destinationMarker = null;
+
+        // Bursa Coordinates as Hub (Consumer Market)
+        const marketLat = 40.1885;
+        const marketLng = 29.0610;
+
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView([40.5, 29.5], 7);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{z}.png', {
+                maxZoom: 14,
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+
+            // Add Consumer Market Marker (Bursa)
+            destinationMarker = L.circleMarker([marketLat, marketLng], {
+                radius: 8,
+                fillColor: '#3b82f6',
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 1
+            }).addTo(map).bindPopup("<b>Tüketim Pazar / Okul (Bursa)</b>");
+
+            updateMapRoute();
+        }
+
+        function updateMapRoute() {
+            // Estimate origin based on distance (simulate direction angle based on distance)
+            const angle = (state.distanceKm / 3000) * Math.PI * 1.5;
+            const latDelta = (state.distanceKm / 111) * Math.cos(angle) * 0.4;
+            const lngDelta = (state.distanceKm / 111) * Math.sin(angle) * 0.4;
+            
+            const originLat = Math.max(36.0, Math.min(42.0, marketLat + latDelta));
+            const originLng = Math.max(26.0, Math.min(40.0, marketLng + lngDelta));
+
+            if (originMarker) map.removeLayer(originMarker);
+            if (routePolyline) map.removeLayer(routePolyline);
+
+            originMarker = L.circleMarker([originLat, originLng], {
+                radius: 8,
+                fillColor: '#10b981',
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 1
+            }).addTo(map).bindPopup(`<b>Üretim / Çiftlik Noktası</b><br>Mesafe: ${state.distanceKm} km`);
+
+            // Draw Polyline Route
+            const latlngs = [
+                [originLat, originLng],
+                [marketLat, marketLng]
+            ];
+
+            routePolyline = L.polyline(latlngs, {
+                color: state.distanceKm < 200 ? '#10b981' : (state.distanceKm < 1000 ? '#f59e0b' : '#ef4444'),
+                weight: 4,
+                dashArray: state.transportMode === 'air' ? '8, 8' : null,
+                opacity: 0.8
+            }).addTo(map);
+
+            map.fitBounds(routePolyline.getBounds(), { padding: [50, 50], maxZoom: 10 });
+        }
+
+        // Set Transport Mode via Buttons
+        function setTransportMode(mode, factor) {
+            state.transportMode = mode;
+            state.transportFactor = factor;
+
+            // Highlight active button
+            document.querySelectorAll('.transport-btn').forEach(btn => {
+                btn.className = "transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-white border-slate-200 text-slate-600 hover:bg-slate-50";
+            });
+            const activeBtn = document.getElementById('btn' + mode.charAt(0).toUpperCase() + mode.slice(1));
+            activeBtn.className = "transport-btn p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm";
+
+            updateSimulation();
+        }
+
+        // Core Mathematical & Econometric Simulation Engine
+        function updateSimulation() {
+            // Read inputs from DOM
+            state.beefKg = parseFloat(document.getElementById('sliderBeef').value);
+            state.milkKg = parseFloat(document.getElementById('sliderMilk').value);
+            state.vegKg = parseFloat(document.getElementById('sliderVeg').value);
+            state.distanceKm = parseFloat(document.getElementById('sliderDistance').value);
+            state.coldChainActive = document.getElementById('toggleColdChain').checked;
+
+            // Update DOM text readouts
+            document.getElementById('valBeef').innerText = state.beefKg.toFixed(1);
+            document.getElementById('valMilk').innerText = state.milkKg.toFixed(1);
+            document.getElementById('valVeg').innerText = state.vegKg.toFixed(1);
+            document.getElementById('valDistance').innerText = state.distanceKm;
+
+            const totalKg = state.beefKg + state.milkKg + state.vegKg;
+            document.getElementById('totalFoodKgBadge').innerText = totalKg.toFixed(1) + " kg Toplam";
+
+            // 1. Production Emission Calculation (Poore & Nemecek, 2018 LCA Coefficients)
+            // Beef: ~40 kg CO2e/kg, Milk/Cheese: ~3.2 kg CO2e/kg, Vegetable: ~0.9 kg CO2e/kg
+            const eProduction = (state.beefKg * 40.0) + (state.milkKg * 3.2) + (state.vegKg * 0.9);
+
+            // 2. Logistics Emission Calculation
+            // E_Logistics = Quantity (tons) * Distance (km) * GHG Factor
+            const totalTons = totalKg / 1000.0;
+            let eLogistics = totalTons * state.distanceKm * state.transportFactor;
+
+            // 3. Cold Chain / Greenhouse Energy Factor
+            let eColdChain = state.coldChainActive ? (totalKg * 0.35) : (totalKg * 0.10);
+
+            // Total Emission Sum
+            const totalEmission = eProduction + eLogistics + eColdChain;
+
+            // 4. KM/$ Economic Efficiency Index Calculation
+            // KM/$ = sum(Distance * Trade Value) / sum(Trade Value)
+            // Mock average trade value per kg: Beef $12, Milk $3, Veg $1.5
+            const valBeefTotal = state.beefKg * 12.0;
+            const valMilkTotal = state.milkKg * 3.0;
+            const valVegTotal = state.vegKg * 1.5;
+            const totalTradeValue = valBeefTotal + valMilkTotal + valVegTotal || 1.0;
+            
+            const kmDollarIndex = (state.distanceKm * totalTradeValue) / totalTradeValue;
+
+            // Update UI Outputs
+            document.getElementById('outTotalEmission').innerText = totalEmission.toFixed(1);
+            document.getElementById('outKmDollarIndex').innerText = kmDollarIndex.toFixed(1);
+
+            // Tree absorption equivalent (1 mature tree absorbs ~21 kg CO2 per year -> ~1.75 kg per month)
+            const treeEq = Math.ceil(totalEmission / 1.75);
+            document.getElementById('outTreeEquivalent').innerText = treeEq;
+
+            // Carbon Bar Gauge width & color update
+            const maxExpectedEmission = 1200; // scaling max
+            const barPercentage = Math.min(100, (totalEmission / maxExpectedEmission) * 100);
+            const carbonBarFill = document.getElementById('carbonBarFill');
+            carbonBarFill.style.width = barPercentage + '%';
+
+            const gaugeCard = document.getElementById('gaugeCard');
+            const carbonAlertBox = document.getElementById('carbonAlertBox');
+            const alertIconContainer = document.getElementById('alertIconContainer');
+            const alertTitle = document.getElementById('alertTitle');
+            const alertDesc = document.getElementById('alertDesc');
+
+            if (totalEmission < 150) {
+                carbonBarFill.className = "bg-emerald-500 h-full rounded-full transition-all duration-500";
+                gaugeCard.classList.remove('shake-effect');
+                carbonAlertBox.className = "bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3 transition-all duration-300";
+                alertIconContainer.className = "bg-emerald-600 text-white w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm";
+                document.getElementById('alertIcon').className = "fa-solid fa-shield-heart text-sm";
+                alertTitle.innerText = "Km0 Sürdürülebilirlik Seviyesi Mükemmel!";
+                alertDesc.innerText = "Yerel üreticileri destekleyerek karbon ayak izinizi sıfıra yakın tuttunuz.";
+            } else if (totalEmission < 450) {
+                carbonBarFill.className = "bg-amber-500 h-full rounded-full transition-all duration-500";
+                gaugeCard.classList.remove('shake-effect');
+                carbonAlertBox.className = "bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-3 transition-all duration-300";
+                alertIconContainer.className = "bg-amber-500 text-white w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm";
+                document.getElementById('alertIcon').className = "fa-solid fa-triangle-exclamation text-sm";
+                alertTitle.innerText = "Orta Düzey Karbon Salınımı";
+                alertDesc.innerText = "Mesafeyi azaltmak veya toplu taşıma modlarına geçmek emisyonu düşürebilir.";
+            } else {
+                carbonBarFill.className = "bg-rose-600 h-full rounded-full transition-all duration-500";
+                gaugeCard.classList.add('shake-effect');
+                carbonAlertBox.className = "bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center gap-3 transition-all duration-300";
+                alertIconContainer.className = "bg-rose-600 text-white w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm";
+                document.getElementById('alertIcon').className = "fa-solid fa-fire text-sm";
+                alertTitle.innerText = "Yüksek Karbon Uyarısı!";
+                alertDesc.innerText = "Seçilen yüksek mesafe ve hayvansal ürün miktarı ekosistem üzerinde ciddi yük oluşturuyor.";
+            }
+
+            // Gamification & Badge Checker
+            checkGamificationBadges(totalEmission);
+
+            // Update Map Route & Marker
+            updateMapRoute();
+
+            // Update User School Score in Leaderboard
+            const userScore = Math.max(50, Math.round(1500 - totalEmission));
+            document.getElementById('userSchoolScoreVal').innerText = userScore.toLocaleString() + " kg";
+            document.getElementById('barSchoolUser').style.width = Math.min(100, (userScore / 1600) * 100) + '%';
+        }
+
+        // Gamification & Confetti Trigger
+        function checkGamificationBadges(totalEmission) {
+            // Badge 1: Km0 Elçisi (Distance < 100 km)
+            if (state.distanceKm <= 100 && !state.unlockedBadges.badge1) {
+                state.unlockedBadges.badge1 = true;
+                unlockBadgeUI('badge1', 'Km0 Sürdürülebilirlik Elçisi Rozeti Açıldı!');
+            } else if (state.distanceKm > 100 && state.unlockedBadges.badge1) {
+                state.unlockedBadges.badge1 = false;
+                lockBadgeUI('badge1');
+            }
+
+            // Badge 2: Yeşil Lojistikçi (Train or Ship mode)
+            if ((state.transportMode === 'train' || state.transportMode === 'ship') && !state.unlockedBadges.badge2) {
+                state.unlockedBadges.badge2 = true;
+                unlockBadgeUI('badge2', 'Yeşil Lojistikçi Rozeti Açıldı!');
+            } else if (state.transportMode !== 'train' && state.transportMode !== 'ship' && state.unlockedBadges.badge2) {
+                state.unlockedBadges.badge2 = false;
+                lockBadgeUI('badge2');
+            }
+
+            // Badge 3: Karbon Avcısı (Total Emission < 150 kg)
+            if (totalEmission < 150 && !state.unlockedBadges.badge3) {
+                state.unlockedBadges.badge3 = true;
+                unlockBadgeUI('badge3', 'Karbon Avcısı Rozeti Açıldı!');
+                triggerConfetti();
+            } else if (totalEmission >= 150 && state.unlockedBadges.badge3) {
+                state.unlockedBadges.badge3 = false;
+                lockBadgeUI('badge3');
+            }
+
+            // Update Header Badge Count
+            const unlockedCount = Object.values(state.unlockedBadges).filter(Boolean).length;
+            document.getElementById('headerBadgeCount').innerText = unlockedCount + " / 3";
+        }
+
+        function unlockBadgeUI(badgeId, msg) {
+            const el = document.getElementById(badgeId);
+            el.className = "badge-item bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 text-center transition opacity-100 grayscale-0 shadow-md float-badge";
+            document.getElementById('badgeStatusMsg').innerText = msg;
+        }
+
+        function lockBadgeUI(badgeId) {
+            const el = document.getElementById(badgeId);
+            el.className = "badge-item bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center transition opacity-50 grayscale";
+        }
+
+        function triggerConfetti() {
+            confetti({
+                particleCount: 80,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+
+        function resetSimulation() {
+            document.getElementById('sliderBeef').value = 2.0;
+            document.getElementById('sliderMilk').value = 5.0;
+            document.getElementById('sliderVeg').value = 5.5;
+            document.getElementById('sliderDistance').value = 350;
+            document.getElementById('toggleColdChain').checked = true;
+            setTransportMode('truck', 0.069);
+            updateSimulation();
+        }
+
+        // Initialize on Window Load
+        window.onload = function() {
+            initMap();
+            updateSimulation();
+        };
+    </script>
+</body>
+</html>
